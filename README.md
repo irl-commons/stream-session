@@ -78,6 +78,7 @@ Until those have run, v0 stays a draft.
 ## Where to start
 
 - **App makers:** [Join a session](docs/getting-started.md), then the [examples](docs/examples.md) and the [spec](spec/v0.md). The Python validator and sequence checker need only the standard library.
+- **To see it run:** the [reference implementation](packages/README.md) in TypeScript: a member state machine, a small coordination server, a chaos runner, and a [simulator](simulator/index.html) of the PC → phone → backpack story you can open in a browser.
 - **Questions, doubts, ideas:** [Discussions](https://github.com/irl-commons/stream-session/discussions) and the [FAQ](docs/faq.md).
 - **Other IRL Commons standards:** [stream-status](https://github.com/irl-commons/stream-status); the overview is at [irlcommons.org/open-standards.html](https://irlcommons.org/open-standards.html).
 
@@ -86,9 +87,14 @@ Until those have run, v0 stays a draft.
 | Path | What it is |
 | --- | --- |
 | [`docs/`](docs/getting-started.md) | A getting-started guide, worked examples, an FAQ and the changelog |
+| [`docs/witness-amendment-v0.1.md`](docs/witness-amendment-v0.1.md) | Draft witness amendment (v0.1): transfer claims, bounded catch-up, typed refusals, released hide ids |
 | [`spec/v0.md`](spec/v0.md) | The format: ids, the session record, leases and epochs, handover and takeover, hides, owners and grants, sharing levels, the optional server |
 | [`schema/stream-session.v0.schema.json`](schema/stream-session.v0.schema.json) | JSON Schema (2020-12) for every message |
 | [`fixtures/`](fixtures/README.md) | Valid messages, invalid ones with one mistake each, and sequences: handover, takeover, split brain, guests, revoking |
 | [`tools/stream_session.py`](tools/stream_session.py) | Validator and sequence checker. Python 3.10+, standard library only |
 | [`tests/`](tests/test_stream_session.py) | Tests for the tool |
+| [`packages/typescript/`](packages/README.md) | Reference member in TypeScript: lease, epochs, handover, takeover, hides, grants, projections, sealed envelopes; no runtime dependencies |
+| [`packages/server/`](packages/README.md#coordination-server) | A minimal coordination server: witness and relay over HTTP and server-sent events |
+| [`packages/chaos/`](packages/README.md#chaos-runner) | Seeded virtual network and chaos runner; every trace is judged by `tools/stream_session.py` |
+| [`simulator/`](simulator/index.html) | The handoff simulator: the whole show in one page, with a trace export the sequence checker accepts |
 | [`SECURITY.md`](SECURITY.md) | How to report a security problem |
