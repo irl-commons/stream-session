@@ -1,0 +1,10 @@
+{
+  "name": "@irl-commons/stream-session",
+  "version": "0.0.0",
+  "description": "stream-session v0 reference member: lease, epochs, handover, takeover, hides, grants, projections, sealed envelopes",
+  "license": "MIT",
+  "type": "module",
+  "private": true,
+  "exports": { ".": "./src/index.ts" },
+  "bin": { "stream-session": "./src/cli.ts" }
+}

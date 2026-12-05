@@ -498,6 +498,15 @@
             "$ref": "#/$defs/hide"
           }
         },
+        "released": {
+          "description": "Hide actions a show-more released (witness amendment), most recent last. A released hide never comes back.",
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/hide_id"
+          }
+        },
         "reach": {
           "type": "array",
           "maxItems": 8,
@@ -779,6 +788,15 @@
         },
         "since": {
           "$ref": "#/$defs/datetime"
+        },
+        "hide_ids": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/hide_id"
+          }
         }
       },
       "allOf": [
@@ -1592,12 +1610,48 @@
         },
         "proof": {
           "$ref": "#/$defs/proof"
+        },
+        "via": {
+          "description": "transfer: the current holder asks the witness to move the lease to member before it sends handed (witness amendment).",
+          "enum": [
+            "witness",
+            "transfer"
+          ]
+        },
+        "from": {
+          "$ref": "#/$defs/short_id"
         }
       },
       "patternProperties": {
         "^x_[a-z0-9]+_[a-z0-9_]+$": true
       },
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "via": {
+                "const": "transfer"
+              }
+            },
+            "required": [
+              "via"
+            ]
+          },
+          "then": {
+            "required": [
+              "from"
+            ]
+          },
+          "else": {
+            "not": {
+              "required": [
+                "from"
+              ]
+            }
+          }
+        }
+      ]
     },
     "claim_result": {
       "type": "object",
@@ -1638,6 +1692,18 @@
         },
         "retry_after_ms": {
           "$ref": "#/$defs/counter"
+        },
+        "reason": {
+          "description": "Why the witness answered so (witness amendment). A refusal's epoch and holder are the lease the witness holds.",
+          "enum": [
+            "granted",
+            "lease_live",
+            "behind",
+            "skipped",
+            "not_holder",
+            "bad_proof",
+            "unregistered"
+          ]
         }
       },
       "patternProperties": {
@@ -1700,6 +1766,9 @@
         },
         "by": {
           "$ref": "#/$defs/short_id"
+        },
+        "hide_id": {
+          "$ref": "#/$defs/hide_id"
         }
       },
       "allOf": [
@@ -1763,6 +1832,26 @@
             "not": {
               "required": [
                 "to"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "action": {
+                "enum": [
+                  "brb_on",
+                  "off_air"
+                ]
+              }
+            }
+          },
+          "then": true,
+          "else": {
+            "not": {
+              "required": [
+                "hide_id"
               ]
             }
           }
@@ -2243,6 +2332,10 @@
         }
       },
       "additionalProperties": false
+    },
+    "hide_id": {
+      "description": "Identity of one hide action (witness amendment): made when someone presses the button, kept by every re-send of that hide.",
+      "$ref": "#/$defs/short_id"
     }
   }
 }

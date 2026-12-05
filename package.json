@@ -1,0 +1,23 @@
+{
+  "name": "stream-session-workspace",
+  "private": true,
+  "description": "stream-session v0: TypeScript reference implementation, coordination server, chaos runner and handoff simulator",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=23.6"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test --test-concurrency=3 \"packages/*/test/*.test.ts\" \"simulator/test/*.test.ts\"",
+    "parity": "node packages/typescript/src/cli.ts parity",
+    "chaos": "node packages/chaos/src/cli.ts",
+    "server": "node packages/server/src/main.ts",
+    "build:sim": "bun build simulator/src/main.ts --outfile simulator/sim.js --format iife --target browser",
+    "verify": "node scripts/verify.ts"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3",
+    "@types/node": "26.6.11"
+  }
+}

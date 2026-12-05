@@ -337,6 +337,8 @@ def check_record(m: dict) -> list[str]:
             errors.append(f"record: feed {h['feed']} is taken off air and on air at once")
         if h["kind"] == "brb" and m["output"]["showing"] == "program":
             errors.append("record: BRB is on but the output says it shows the program")
+        if h.get("hide_ids") and set(h["hide_ids"]) <= set(m.get("released", [])):
+            errors.append(f"record: hides/{index} was released and can't be in force again")
     return errors
 
 
@@ -404,6 +406,22 @@ def check_order(m: dict) -> list[str]:
     return errors
 
 
+def check_claim(m: dict) -> list[str]:
+    if m.get("via") == "transfer" and m["from"] == m["member"]:
+        return ["claim: a transfer moves the lease to another member"]
+    return []
+
+
+def check_claim_result(m: dict) -> list[str]:
+    errors = []
+    reason = m.get("reason")
+    if reason is not None and (reason == "granted") != (m["result"] == "granted"):
+        errors.append(f"claim_result: reason {reason} doesn't match result {m['result']}")
+    if reason == "lease_live" and "retry_after_ms" not in m:
+        errors.append("claim_result: lease_live needs retry_after_ms")
+    return errors
+
+
 def semantic_errors(m: dict) -> list[str]:
     kind = m["type"]
     if kind == "record":
@@ -421,6 +439,10 @@ def semantic_errors(m: dict) -> list[str]:
         return check_projection(m)
     if kind == "order":
         return check_order(m)
+    if kind == "claim":
+        return check_claim(m)
+    if kind == "claim_result":
+        return check_claim_result(m)
     if kind in ("transfer", "handed") and m["from"] == m["to"]:
         return [f"{kind}: from and to are the same member"]
     return []
@@ -480,6 +502,7 @@ class Sequence:
         self.holders: dict[tuple[str, int], tuple[str, str]] = {}
         self.pending: dict[tuple[str, int], dict] = {}
         self.claims: dict[tuple[str, int], set] = {}
+        self.transfer_claims: dict[tuple[str, int, str], str] = {}
         self.granted: dict[tuple[str, int], str] = {}
         self.witness: dict[str, dict] = {}
         self.grants: dict[str, dict] = {}
@@ -764,10 +787,16 @@ class Sequence:
     def claim(self, t: int, sender: str, m: dict) -> None:
         view = self.views[sender]
         scope = m["scope"]
-        tapped = any(s == scope for s, _ in view.taps)
-        owner_scope_owner = self.host() if scope == "show" else scope.split(":", 1)[1]
-        if not tapped and not self.auto_failover.get(owner_scope_owner, False):
-            raise SequenceError("automatic claim while automatic failover is off")
+        if m.get("via") == "transfer":
+            # witness amendment (A1): the holder asks the witness to move the lease to the next device
+            if view.leads.get(scope) != m["epoch"] - 1 or m.get("from") != self.member_id[sender]:
+                raise SequenceError("transfer claim from a device that doesn't hold the lease")
+            self.transfer_claims[(scope, m["epoch"], m["member"])] = m["from"]
+        else:
+            tapped = any(s == scope for s, _ in view.taps)
+            owner_scope_owner = self.host() if scope == "show" else scope.split(":", 1)[1]
+            if not tapped and not self.auto_failover.get(owner_scope_owner, False):
+                raise SequenceError("automatic claim while automatic failover is off")
         if m["lookup"] != self.lookup:
             raise SequenceError("claim with the wrong lookup key")
         self.claims.setdefault((scope, m["epoch"]), set()).add(m["member"])
@@ -781,11 +810,21 @@ class Sequence:
         if m["holder"] not in self.claims.get((scope, epoch), set()):
             raise SequenceError("witness granted a claim nobody made")
         if (scope, epoch) in self.granted:
+            # witness amendment (A3): the same grant said again after its answer got lost
+            if "reason" in m and self.granted[(scope, epoch)] == m["holder"]:
+                return
             raise SequenceError(f"two holders for {scope} epoch {epoch}")
         w = self.witness.get(scope)
         if w is not None:
             if epoch != w["epoch"] + 1:
                 raise SequenceError("witness granted a non-consecutive epoch")
+            frm = self.transfer_claims.get((scope, epoch, m["holder"])) if "reason" in m else None
+            if frm is not None:
+                if w["holder"] != frm:
+                    raise SequenceError("witness granted a transfer from a member that doesn't hold the lease")
+                self.granted[(scope, epoch)] = m["holder"]
+                self.witness[scope] = {"epoch": epoch, "holder": m["holder"], "renewed_t": t}
+                return
             wait = self.witness_cfg["valid_for_ms"] + self.witness_cfg["lock_delay_ms"]
             if t - w["renewed_t"] < wait:
                 raise SequenceError("witness granted the lease before it and the lock-delay ran out")
